@@ -12935,6 +12935,79 @@ function useRinfresco(fn, ms) {
   }, [ms]);
 }
 // Canale in tempo reale sui profili: un canale solo per la tabella profiles, aperto dopo la sessione.
+// Cose da fare per l'utente collegato (come acquirente e come venditore), lette dalle stesse funzioni delle sue schede.
+function calcolaAzioni(acq, ven, ris) {
+  const g = x => x ? new Date(x).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+  const eur = v => "€ " + Number(v || 0).toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const ora = Date.now();
+  const out = [];
+  (ris || []).forEach(r => out.push({ id: "ris-" + r.auction_id, ruolo: "vendita", scheda: "vendo", urgente: true,
+    titolo: "Decidi sull'offerta sotto riserva", lotto: r.titolo,
+    dettaglio: "Offerta di " + eur(r.offerta) + (r.fino ? ": rispondi entro il " + g(r.fino) + ", poi è rifiutata" : "") }));
+  (acq || []).forEach(r => {
+    if (r.saldo_stato === "atteso" || r.saldo_stato === "scaduto") out.push({ id: "saldo-" + r.auction_id, ruolo: "acquisto", scheda: "compro", urgente: r.saldo_stato === "scaduto",
+      titolo: r.saldo_stato === "scaduto" ? "Saldo scaduto: versalo subito" : "Versa il saldo", lotto: r.titolo,
+      dettaglio: eur(r.dovuto) + (r.saldo_termine ? " entro il " + g(r.saldo_termine) : "") });
+    if (r.immobile || r.saldo_stato === "decaduto") return;
+    const daConsegnare = !r.consegna || r.consegna === "da_consegnare";
+    if (!r.consegna_modo && daConsegnare && (!r.scelta_modificabile_fino || new Date(r.scelta_modificabile_fino).getTime() > ora)) out.push({ id: "modo-" + r.auction_id, ruolo: "acquisto", scheda: "compro",
+      titolo: "Scegli come ricevere il bene", lotto: r.titolo, dettaglio: "Ritiro di persona o corriere" });
+    if (r.saldo_stato === "saldato" && r.consegna === "spedito") out.push({ id: "ric-" + r.auction_id, ruolo: "acquisto", scheda: "compro",
+      titolo: "Conferma la ricezione o segnala un problema", lotto: r.titolo,
+      dettaglio: (r.corriere ? "Spedito con " + r.corriere + ". " : "") + (r.scadenza_conferma ? "Senza risposta si conferma da sola il " + g(r.scadenza_conferma) : "") });
+    if (r.saldo_stato === "saldato" && daConsegnare && r.consegna_modo === "persona") out.push({ id: "rit-" + r.auction_id, ruolo: "acquisto", scheda: "compro",
+      titolo: "Ritira il bene e dai il codice al venditore", lotto: r.titolo, dettaglio: "Dallo solo dopo aver controllato il bene" });
+  });
+  (ven || []).forEach(r => {
+    if (r.immobile || r.saldo_stato !== "saldato" || (r.consegna && r.consegna !== "da_consegnare")) return;
+    out.push({ id: "cons-" + r.auction_id, ruolo: "vendita", scheda: "vendo", urgente: !!r.in_ritardo,
+      titolo: r.consegna_modo === "corriere" ? "Spedisci e indica il numero di spedizione" : r.consegna_modo === "persona" ? "Consegna il bene e inserisci il codice" : "Consegna o spedisci il bene",
+      lotto: r.titolo,
+      dettaglio: (r.in_ritardo ? "In ritardo. " : "") + (r.scadenza_spedizione ? "Entro il " + g(r.scadenza_spedizione) : "") + (r.acquirente ? " · acquirente: " + r.acquirente : "") });
+  });
+  return out.sort((a, b) => (b.urgente ? 1 : 0) - (a.urgente ? 1 : 0));
+}
+function useAzioniDaFare(user) {
+  const [azioni, setAzioni] = React.useState([]);
+  const carica = React.useCallback(async () => {
+    if (!user || !window.supabase) { setAzioni([]); return; }
+    const sb = getSB();
+    const leggi = n => sb.rpc(n).then(({ data, error }) => error ? [] : (data || []), () => []);
+    const [acq, ven, ris] = await Promise.all([leggi("miei_acquisti"), leggi("mie_vendite"), leggi("riserve_in_attesa")]);
+    setAzioni(calcolaAzioni(acq, ven, ris));
+  }, [user]);
+  React.useEffect(() => {
+    carica();
+    const f = () => carica();
+    window.addEventListener("bidify-mie-aste", f);
+    return () => window.removeEventListener("bidify-mie-aste", f);
+  }, [carica]);
+  useRinfresco(carica, 60000);
+  return { azioni, ricarica: carica };
+}
+function PannelloAzioni({ azioni, onApri, onChiudi }) {
+  const e = React.createElement;
+  const gruppo = (ruolo, etichetta) => {
+    const el = azioni.filter(a => a.ruolo === ruolo);
+    if (!el.length) return null;
+    return e("div", { style: { marginBottom: ".9rem" } },
+      e("div", { style: { fontSize: ".7rem", letterSpacing: ".08em", textTransform: "uppercase", color: "var(--muted)", marginBottom: ".35rem" } }, etichetta),
+      el.map(a => e("div", { key: a.id, style: { display: "flex", gap: ".6rem", alignItems: "center", padding: ".55rem .65rem", marginBottom: ".35rem", borderRadius: 6, border: "1px solid " + (a.urgente ? "#C0392B" : "rgba(0,0,0,.1)"), background: a.urgente ? "rgba(192,57,43,.05)" : "#fff" } },
+        e("div", { style: { flex: 1, minWidth: 0 } },
+          e("div", { style: { fontWeight: 600, fontSize: ".85rem", color: a.urgente ? "#C0392B" : "inherit" } }, (a.urgente ? "⚠ " : "") + a.titolo),
+          e("div", { style: { fontSize: ".78rem" } }, "«", a.lotto, "»"),
+          a.dettaglio && e("div", { style: { fontSize: ".74rem", color: "var(--muted)" } }, a.dettaglio)),
+        e("button", { className: "btn-primary", style: { padding: ".35rem .7rem", fontSize: ".75rem", whiteSpace: "nowrap" }, onClick: () => onApri(a.scheda) }, "Vai"))));
+  };
+  return e("div", { className: "ov", onClick: onChiudi },
+    e("div", { className: "modal", onClick: ev => ev.stopPropagation(), style: { maxWidth: "520px", padding: "1.2rem" } },
+      e("div", { style: { fontFamily: "'Cormorant Garamond',serif", fontSize: "1.35rem", marginBottom: ".2rem" } }, "🔔 Hai " + (azioni.length === 1 ? "una cosa" : azioni.length + " cose") + " da fare"),
+      e("div", { style: { fontSize: ".78rem", color: "var(--muted)", marginBottom: ".8rem" } }, "Ogni passaggio ha una scadenza: se la lasci passare, la piattaforma procede da sola o la segnala."),
+      gruppo("acquisto", "Come acquirente"),
+      gruppo("vendita", "Come venditore"),
+      e("div", { style: { textAlign: "right" } }, e("button", { className: "btn-ghost", onClick: onChiudi }, "Più tardi"))));
+}
+
 function useCanaleProfili(uid, fn) {
   const rif = React.useRef(fn);
   rif.current = fn;
@@ -21070,6 +21143,19 @@ function App() {
     setSchedaProfilo("compro");
     setShowProfile(true);
   }, [user]);
+  // Cose da fare: campanella vicino al nome e riepilogo che si apre da solo quando ne compaiono di nuove
+  const { azioni, ricarica: ricaricaAzioni } = useAzioniDaFare(user);
+  const [showAzioni, setShowAzioni] = useState(false);
+  React.useEffect(() => {
+    if (!azioni.length) return;
+    const chiave = azioni.map(a => a.id).sort().join("|");
+    let viste = "";
+    try { viste = sessionStorage.getItem("bidify-azioni-viste") || ""; } catch (e) {}
+    const nuove = azioni.some(a => !viste.split("|").includes(a.id));
+    if (!nuove) return;
+    try { sessionStorage.setItem("bidify-azioni-viste", chiave); } catch (e) {}
+    if (!showProfile) setShowAzioni(true);
+  }, [azioni]);
 
   // Numeri della home: veri o niente. Mostrare cifre gonfiate a chi
   // deve versare una cauzione e una dichiarazione falsa, non vetrina.
@@ -21597,8 +21683,13 @@ function App() {
       cursor: "pointer"
     }
   }, /*#__PURE__*/React.createElement("div", {
-    className: "avatar"
-  }, user.name[0].toUpperCase()), /*#__PURE__*/React.createElement("span", { className: "uc-nome" }, user.name.split(" ")[0], user.isSeller && /*#__PURE__*/React.createElement("span", {
+    className: "avatar",
+    style: { position: "relative" }
+  }, user.name[0].toUpperCase(), azioni.length > 0 && /*#__PURE__*/React.createElement("span", {
+    title: "Cose da fare",
+    onClick: ev => { ev.stopPropagation(); setShowAzioni(true); },
+    style: { position: "absolute", top: -7, right: -9, minWidth: 17, height: 17, padding: "0 4px", boxSizing: "border-box", borderRadius: 9, background: "#C0392B", color: "#fff", fontSize: ".62rem", fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", border: "2px solid #fff", cursor: "pointer" }
+  }, azioni.length)), /*#__PURE__*/React.createElement("span", { className: "uc-nome" }, user.name.split(" ")[0], user.isSeller && /*#__PURE__*/React.createElement("span", {
     style: {
       fontSize: ".62rem",
       marginLeft: ".2rem",
@@ -21887,11 +21978,15 @@ function App() {
   }), user && !showProfile && /*#__PURE__*/React.createElement(BannerDocumenti, {
     user: user,
     onApri: () => setShowProfile(true)
+  }), showAzioni && user && azioni.length > 0 && /*#__PURE__*/React.createElement(PannelloAzioni, {
+    azioni: azioni,
+    onChiudi: () => setShowAzioni(false),
+    onApri: scheda => { setShowAzioni(false); setSchedaProfilo(scheda); setShowProfile(true); }
   }), showProfile && user && /*#__PURE__*/React.createElement(ProfileModal, {
     user: user,
     sbProfile: sbProfile,
     schedaIniziale: schedaProfilo,
-    onClose: () => { setShowProfile(false); setSchedaProfilo(null); },
+    onClose: () => { setShowProfile(false); setSchedaProfilo(null); ricaricaAzioni(); },
     onSaved: p => setSbProfile(p),
     onBecomeSeller: () => {
       setShowProfile(false);
