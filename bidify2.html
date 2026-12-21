@@ -5894,7 +5894,7 @@ function SellModal({
     onChange: e => upd("termineIscr", e.target.value)
   }), /*#__PURE__*/React.createElement("span", {
     style: { fontSize: ".7rem", color: f.termineIscr && f.start && f.termineIscr > f.start ? "#b3261e" : "var(--muted)", marginTop: ".3rem", display: "block", lineHeight: 1.6 }
-  }, f.termineIscr && f.start && f.termineIscr > f.start ? "Il termine delle iscrizioni non può essere dopo l'apertura della gara." : "Entro quando ci si iscrive versando la cauzione. Se lo lasci vuoto vale l'apertura della gara: a gara iniziata le iscrizioni sono sempre chiuse.")), f.auctionType === "asincrona" ? /*#__PURE__*/React.createElement("div", {
+  }, f.termineIscr && f.start && f.termineIscr > f.start ? "Il termine delle iscrizioni non può essere dopo l'apertura della gara." : "Entro quando ci si iscrive versando la cauzione. Se lo lasci vuoto vale l'apertura della gara: a gara iniziata le iscrizioni sono sempre chiuse. Tieni conto dei tempi delle banche: con un termine vicino o nel fine settimana chi paga con bonifico ordinario (che arriva il giorno lavorativo dopo) potrebbe non fare in tempo; restano il bonifico istantaneo e PayPal.")), f.auctionType === "asincrona" ? /*#__PURE__*/React.createElement("div", {
     className: "fg"
   }, /*#__PURE__*/React.createElement("label", {
     className: "fl"
