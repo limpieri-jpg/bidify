@@ -15584,6 +15584,39 @@ function ConversazioniBanditore({
 
 // Il pezzo che mancava per chiudere un'asta vera: chi deve pagare, entro
 // quando, quanto, e i tre gesti dell'operatore — incassato, girato, decaduto.
+function StatoConsegnaAdmin({
+  r
+}) {
+  const ora = x => x ? new Date(x).toLocaleString("it-IT", {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit"
+  }) : "";
+  const nomeModo = m => m === "persona" ? "🤝 ritiro di persona" : m === "corriere" ? "📦 corriere" : m;
+  const scelte = Array.isArray(r.scelte) ? r.scelte : [];
+  const fasi = {
+    da_consegnare: "da consegnare",
+    spedito: "spedito",
+    consegnato: "consegnato",
+    confermato: "consegna confermata",
+    contestato: "contestata",
+    chiuso: "pratica chiusa"
+  };
+  const riga = (testo, colore) => /*#__PURE__*/React.createElement("div", {
+    style: {
+      color: colore || "var(--muted)"
+    }
+  }, testo);
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: ".3rem",
+      padding: ".4rem .55rem",
+      borderRadius: 8,
+      background: "rgba(0,0,0,.035)"
+    }
+  }, /*#__PURE__*/React.createElement("div", null, "Consegna: ", /*#__PURE__*/React.createElement("strong", null, r.scelta ? nomeModo(r.scelta) : "l'acquirente non ha ancora scelto"), r.consegna ? " · " + (fasi[r.consegna] || r.consegna) : ""), scelte.length > 1 && riga("Cambi: " + scelte.map(x => nomeModo(x.modo) + " il " + ora(x.at)).join(" → ")), scelte.length === 1 && riga("Scelta il " + ora(scelte[0].at)), r.spedito_at && riga("Spedito il " + ora(r.spedito_at) + (r.corriere ? " con " + r.corriere : "") + (r.numero_spedizione ? ", n. " + r.numero_spedizione : "")), r.consegna === "spedito" && r.scadenza_conferma && riga("Se l'acquirente non risponde, si conferma da sola il " + ora(r.scadenza_conferma)), r.confermato_at && riga("Confermata il " + ora(r.confermato_at) + (r.confermato_come ? " (" + (r.confermato_come === "codice" ? "con il codice" : r.confermato_come === "tacita" ? "per silenzio" : r.confermato_come) + ")" : ""), "#2f8a60"), r.in_ritardo && riga("⚠ Spedizione in ritardo", "#C0392B"));
+}
 function SaldiTab() {
   const [righe, setRighe] = React.useState([]);
   const [caric, setCaric] = React.useState(true);
@@ -16006,11 +16039,9 @@ function SaldiTab() {
       style: {
         color: "var(--muted)"
       }
-    }, "Nota: ", r.nota), r.stato === "saldato" && !r.immobile && r.consegna === "spedito" && /*#__PURE__*/React.createElement("div", {
-      style: {
-        color: "var(--muted)"
-      }
-    }, "Spedizione: ", r.corriere, " ", r.numero_spedizione), r.stato === "saldato" && r.immobile && /*#__PURE__*/React.createElement("div", {
+    }, "Nota: ", r.nota), !r.immobile && r.stato !== "decaduto" && /*#__PURE__*/React.createElement(StatoConsegnaAdmin, {
+      r: r
+    }), r.stato === "saldato" && r.immobile && /*#__PURE__*/React.createElement("div", {
       style: {
         color: "var(--muted)"
       }
