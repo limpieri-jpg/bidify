@@ -1789,9 +1789,14 @@ function ModalCauzione({
   const conPayPal = metodo === "paypal" || metodo === "carta";
   const metodi = METODI_CAUZIONE.map(m => m.k === "bonifico" ? m : { ...m, attivo: !!(pp && pp.ammessa),
     nota: !pp ? "Verifico la disponibilità…" : pp.ammessa ? "L'importo viene solo bloccato, non addebitato: sei abilitato subito" : "Non disponibile per questo lotto" });
+  const avvisoOfferta = () => {
+    const testo = baseOfferta ? "Non hai indicato l'importo della tua offerta. Ti abbiamo proposto il minimo: € " + baseOfferta.toLocaleString("it") + ", con una cauzione di € " + Math.max(Math.round(baseOfferta * cauzionePct) / 100, cauzioneMin).toLocaleString("it", { minimumFractionDigits: 2 }) + ". Se ti va bene conferma di nuovo, altrimenti scrivi un importo più alto." : "Inserisci l'importo della tua offerta.";
+    if (baseOfferta) setOfferta(String(baseOfferta));
+    chiediDialogo({ titolo: "Inserisci l'importo della tua offerta", testo, confermaTesto: "Ho capito", annullaTesto: "Chiudi" });
+  };
   const offertaValida = () => {
     const v = parseFloat(String(offerta).replace(",", "."));
-    if (!(v > 0)) { if (baseOfferta) { setOfferta(String(baseOfferta)); return "Non hai indicato l'offerta: ti abbiamo proposto il minimo, € " + baseOfferta.toLocaleString("it") + " (cauzione € " + (Math.max(Math.round(baseOfferta * cauzionePct) / 100, cauzioneMin)).toLocaleString("it", { minimumFractionDigits: 2 }) + "). Controlla e conferma di nuovo."; } return "Inserisci l'importo della tua offerta."; }
+    if (!(v > 0)) { avvisoOfferta(); return "Indica l'importo della tua offerta."; }
     if (baseOfferta && v < baseOfferta) return "L'offerta non può essere inferiore al prezzo base di € " + baseOfferta.toLocaleString("it") + ".";
     return null;
   };
@@ -1815,8 +1820,7 @@ function ModalCauzione({
     }
     const valoreOfferta = parseFloat(String(offerta).replace(",", "."));
     if (!(valoreOfferta > 0)) {
-      if (baseOfferta) { setOfferta(String(baseOfferta)); setErr("Non hai indicato l'offerta: ti abbiamo proposto il minimo, € " + baseOfferta.toLocaleString("it") + " (cauzione € " + (Math.max(Math.round(baseOfferta * cauzionePct) / 100, cauzioneMin)).toLocaleString("it", { minimumFractionDigits: 2 }) + "). Controlla e conferma di nuovo."); }
-      else setErr("Inserisci l'importo della tua offerta.");
+      avvisoOfferta();
       return;
     }
     if (baseOfferta && valoreOfferta < baseOfferta) {
