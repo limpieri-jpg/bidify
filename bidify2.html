@@ -21312,7 +21312,7 @@ function App() {
         ragione_sociale: regData.companyName || "",
         partita_iva: regData.piva || "",
         ruolo: regData.isSeller ? "venditore" : "acquirente",
-        status: regData.isSeller ? "sospeso" : "attivo",
+        status: "attivo",
         newsletter: regData.newsletter ? "true" : ""
       });
       if (error) {
@@ -21339,7 +21339,7 @@ function App() {
           ragione_sociale: regData.companyName || "",
           partita_iva: regData.piva || "",
           ruolo: regData.isSeller ? "venditore" : "acquirente",
-          status: regData.isSeller ? "sospeso" : "attivo"
+          status: "attivo"
         });
         setUser({
           name: regData.name,
