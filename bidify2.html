@@ -1791,7 +1791,7 @@ function ModalCauzione({
     nota: !pp ? "Verifico la disponibilità…" : pp.ammessa ? "L'importo viene solo bloccato, non addebitato: sei abilitato subito" : "Non disponibile per questo lotto" });
   const offertaValida = () => {
     const v = parseFloat(String(offerta).replace(",", "."));
-    if (!(v > 0)) return "Indica la tua offerta.";
+    if (!(v > 0)) { if (baseOfferta) { setOfferta(String(baseOfferta)); return "Non hai indicato l'offerta: ti abbiamo proposto il minimo, € " + baseOfferta.toLocaleString("it") + " (cauzione € " + (Math.max(Math.round(baseOfferta * cauzionePct) / 100, cauzioneMin)).toLocaleString("it", { minimumFractionDigits: 2 }) + "). Controlla e conferma di nuovo."; } return "Inserisci l'importo della tua offerta."; }
     if (baseOfferta && v < baseOfferta) return "L'offerta non può essere inferiore al prezzo base di € " + baseOfferta.toLocaleString("it") + ".";
     return null;
   };
@@ -1815,7 +1815,8 @@ function ModalCauzione({
     }
     const valoreOfferta = parseFloat(String(offerta).replace(",", "."));
     if (!(valoreOfferta > 0)) {
-      setErr("Indica la tua offerta.");
+      if (baseOfferta) { setOfferta(String(baseOfferta)); setErr("Non hai indicato l'offerta: ti abbiamo proposto il minimo, € " + baseOfferta.toLocaleString("it") + " (cauzione € " + (Math.max(Math.round(baseOfferta * cauzionePct) / 100, cauzioneMin)).toLocaleString("it", { minimumFractionDigits: 2 }) + "). Controlla e conferma di nuovo."); }
+      else setErr("Inserisci l'importo della tua offerta.");
       return;
     }
     if (baseOfferta && valoreOfferta < baseOfferta) {
@@ -1946,7 +1947,9 @@ function ModalCauzione({
     min: baseOfferta || undefined,
     step: "any",
     value: offerta,
-    onChange: e => setOfferta(e.target.value),
+    placeholder: baseOfferta ? "minimo " + baseOfferta.toLocaleString("it") : "importo",
+    onChange: e => { setOfferta(e.target.value); setErr(""); },
+    onBlur: () => { const v = parseFloat(String(offerta).replace(",", ".")); if (baseOfferta && !(v >= baseOfferta)) setOfferta(String(baseOfferta)); },
     style: {
       width: "180px",
       padding: ".55rem .7rem",
@@ -1954,7 +1957,7 @@ function ModalCauzione({
       borderRadius: "2px",
       fontSize: ".95rem"
     }
-  })), /*#__PURE__*/React.createElement("div", {
+  })), err && !esito && /*#__PURE__*/React.createElement("div", { style: { fontSize: ".76rem", color: "#b3261e", marginTop: ".4rem" } }, err), /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: ".72rem",
       color: "var(--muted)",
@@ -2052,7 +2055,7 @@ function ModalCauzione({
       marginTop: "1rem",
       lineHeight: 1.45
     }
-  }, "Appena l'incasso risulta sul conto, l'amministrazione conferma la cauzione e da quel momento puoi offrire. Trovi lo stato aggiornato sulla scheda del lotto."), /*#__PURE__*/React.createElement(BoxScadenzeCauzione, { auctionId: item.id })), err && /*#__PURE__*/React.createElement("div", {
+  }, "Appena l'incasso risulta sul conto, l'amministrazione conferma la cauzione e da quel momento puoi offrire. Trovi lo stato aggiornato sulla scheda del lotto."), /*#__PURE__*/React.createElement(BoxScadenzeCauzione, { auctionId: item.id })), err && esito && /*#__PURE__*/React.createElement("div", {
     style: {
       marginTop: ".9rem",
       fontSize: ".78rem",
