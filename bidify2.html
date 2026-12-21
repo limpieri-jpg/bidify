@@ -2453,6 +2453,11 @@ function MieiAcquisti() {
       p_testo: d.testo
     }, "Segnalazione inviata: il pagamento al venditore è sospeso. Ti contatteremo.");
   };
+  const scegliModo = (r, modo) => esegui(r.auction_id, "scegli_consegna", {
+    p_auction: r.auction_id,
+    p_modo: modo
+  }, modo === "persona" ? "Scelta registrata: ritiro di persona. Il venditore è stato avvisato." : "Scelta registrata: tramite corriere. Il venditore è stato avvisato.");
+  const oraIt = d => new Date(d).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
   const annullaRitardo = async r => {
     const d = await chiediDialogo({
       titolo: "Annullare l'acquisto?",
@@ -2496,7 +2501,7 @@ function MieiAcquisti() {
       stato = "Saldato. Per il rogito accordati con il venditore.";
     } else if (r.consegna === "da_consegnare") {
       colore = "#C8852A";
-      stato = "Saldato. In attesa di consegna: se ritiri di persona, dai al venditore il codice che hai ricevuto per posta solo dopo aver controllato il bene." + (r.scadenza_spedizione ? " Il venditore deve spedire o consegnare entro il " + giornoIt(r.scadenza_spedizione) + "." : "") + (r.annullabile_dal ? new Date(r.annullabile_dal) <= new Date() ? " Il termine è passato da tempo senza spedizione: puoi annullare l'acquisto e chiedere il rimborso." : new Date(r.scadenza_spedizione) <= new Date() ? " Il venditore è in ritardo: se non spedisce, dal " + giornoIt(r.annullabile_dal) + " potrai annullare l'acquisto." : "" : "");
+      stato = (r.consegna_modo === "corriere" ? "Saldato. Hai scelto il corriere: il venditore spedirà il lotto e ti avvisiamo noi con corriere e numero di spedizione." : r.consegna_modo === "persona" ? "Saldato. Hai scelto il ritiro di persona: dai al venditore il codice che hai ricevuto per posta solo dopo aver controllato il bene." : "Saldato. Scegli qui sotto come vuoi ricevere il bene.") + (r.scadenza_spedizione ? " Il venditore deve spedire o consegnare entro il " + giornoIt(r.scadenza_spedizione) + "." : "") + (r.annullabile_dal ? new Date(r.annullabile_dal) <= new Date() ? " Il termine è passato da tempo senza spedizione: puoi annullare l'acquisto e chiedere il rimborso." : new Date(r.scadenza_spedizione) <= new Date() ? " Il venditore è in ritardo: se non spedisce, dal " + giornoIt(r.annullabile_dal) + " potrai annullare l'acquisto." : "" : "");
     } else if (r.consegna === "spedito") {
       colore = "#C8852A";
       stato = "Spedito con " + (r.corriere || "corriere") + ", numero " + (r.numero_spedizione || "—") + ". Conferma o segnala un problema entro il " + giornoIt(r.scadenza_conferma) + ": dopo, la consegna si considera avvenuta.";
@@ -2524,13 +2529,19 @@ function MieiAcquisti() {
         lineHeight: 1.55,
         marginBottom: aperta ? ".55rem" : 0
       }
-    }, stato), aperta && !r.immobile && /*#__PURE__*/React.createElement("div", {
+    }, stato), !r.immobile && r.saldo_stato !== "decaduto" && (!r.consegna || r.consegna === "da_consegnare") && (!r.scelta_modificabile_fino || new Date(r.scelta_modificabile_fino) > new Date()) && /*#__PURE__*/React.createElement("div", {
+      style: { border: "1px dashed var(--border)", borderRadius: "2px", padding: ".55rem .7rem", marginBottom: ".55rem" }
+    }, /*#__PURE__*/React.createElement("div", { style: { fontSize: ".74rem", marginBottom: ".4rem", lineHeight: 1.5 } },
+      r.consegna_modo ? "Come ricevi il bene: " + (r.consegna_modo === "persona" ? "ritiro di persona" : "tramite corriere") + ". Puoi cambiare fino al " + oraIt(r.scelta_modificabile_fino) + "." : "Come vuoi ricevere il bene? Dopo la prima scelta puoi cambiarla per 48 ore."),
+    /*#__PURE__*/React.createElement("div", { style: { display: "flex", gap: ".4rem", flexWrap: "wrap" } },
+      tastino((r.consegna_modo === "persona" ? "✓ " : "") + "🤝 Ritiro di persona", () => scegliModo(r, "persona"), r.consegna_modo === "persona" ? "#2f8a60" : "var(--muted)", busy !== r.auction_id),
+      tastino((r.consegna_modo === "corriere" ? "✓ " : "") + "📦 Tramite corriere", () => scegliModo(r, "corriere"), r.consegna_modo === "corriere" ? "#2f8a60" : "var(--muted)", busy !== r.auction_id))), aperta && !r.immobile && /*#__PURE__*/React.createElement("div", {
       style: {
         display: "flex",
         gap: ".4rem",
         flexWrap: "wrap"
       }
-    }, tastino("Ho ricevuto il bene", () => ricevuto(r), "#2f8a60", busy !== r.auction_id), tastino("Segnala un problema", () => problema(r), "#C0392B", busy !== r.auction_id), r.consegna === "da_consegnare" && tastino("Rimandami il codice", () => nuovoCodice(r), "var(--muted)", busy !== r.auction_id), r.consegna === "da_consegnare" && r.annullabile_dal && new Date(r.annullabile_dal) <= new Date() && tastino("Annulla: non è stato spedito", () => annullaRitardo(r), "#C0392B", busy !== r.auction_id))), r.auction_id);
+    }, tastino("Ho ricevuto il bene", () => ricevuto(r), "#2f8a60", busy !== r.auction_id), tastino("Segnala un problema", () => problema(r), "#C0392B", busy !== r.auction_id), r.consegna === "da_consegnare" && r.consegna_modo !== "corriere" && tastino("Rimandami il codice", () => nuovoCodice(r), "var(--muted)", busy !== r.auction_id), r.consegna === "da_consegnare" && r.annullabile_dal && new Date(r.annullabile_dal) <= new Date() && tastino("Annulla: non è stato spedito", () => annullaRitardo(r), "#C0392B", busy !== r.auction_id))), r.auction_id);
   }));
 }
 function MieVendite() {
@@ -2654,7 +2665,7 @@ function MieVendite() {
     } else if (r.consegna === "da_consegnare") {
       colore = "#C8852A";
       if (r.in_ritardo) colore = "#C0392B";
-      stato = "Saldato. Consegna il bene: al ritiro fatti dare il codice di consegna, oppure segna la spedizione." + (r.scadenza_spedizione ? r.in_ritardo ? " In ritardo: dovevi spedire o consegnare entro il " + giornoIt(r.scadenza_spedizione) + ". Fallo subito: il ritardo resta nella tua scheda di venditore e, passati alcuni giorni, chi ha comprato può annullare." : " Termine per spedire o consegnare: " + giornoIt(r.scadenza_spedizione) + "." : "");
+      stato = (r.consegna_modo === "persona" ? "Saldato. L'acquirente ha scelto il ritiro di persona: al ritiro, dopo che ha controllato il bene, fatti dare il codice di consegna e inseriscilo." : r.consegna_modo === "corriere" ? "Saldato. L'acquirente ha scelto il corriere: spedisci il lotto e indica corriere e numero di spedizione." : "Saldato. L'acquirente non ha ancora scelto come ricevere il bene: accordatevi, poi usa il tasto giusto (codice al ritiro oppure spedizione).") + (r.scadenza_spedizione ? r.in_ritardo ? " In ritardo: dovevi spedire o consegnare entro il " + giornoIt(r.scadenza_spedizione) + ". Fallo subito: il ritardo resta nella tua scheda di venditore e, passati alcuni giorni, chi ha comprato può annullare." : " Termine per spedire o consegnare: " + giornoIt(r.scadenza_spedizione) + "." : "");
     } else if (r.consegna === "spedito") {
       colore = "#C8852A";
       stato = "Spedito con " + (r.corriere || "—") + ", numero " + (r.numero_spedizione || "—") + ". Se l'acquirente non segnala problemi, la consegna si chiude il " + giornoIt(r.scadenza_conferma) + ".";
@@ -2691,7 +2702,7 @@ function MieVendite() {
         gap: ".4rem",
         flexWrap: "wrap"
       }
-    }, tastino("Inserisci il codice di consegna", () => inserisciCodice(r), "#2f8a60", busy !== r.auction_id), tastino("Ho spedito", () => spedito(r), "#C8852A", busy !== r.auction_id))), r.auction_id);
+    }, r.consegna_modo !== "corriere" && tastino("🤝 Consegna di persona: inserisci il codice", () => inserisciCodice(r), "#2f8a60", busy !== r.auction_id), r.consegna_modo !== "persona" && tastino("📦 Ho spedito con il corriere", () => spedito(r), "#C8852A", busy !== r.auction_id))), r.auction_id);
   }));
 }
 
@@ -20385,6 +20396,7 @@ function AsteACuiPartecipo() {
 function ProfileModal({
   user,
   sbProfile,
+  schedaIniziale,
   onClose,
   onSaved,
   onBecomeSeller,
@@ -20394,7 +20406,7 @@ function ProfileModal({
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
   const [ok, setOk] = useState("");
-  const [scheda, setScheda] = useState("dati");
+  const [scheda, setScheda] = useState(schedaIniziale || "dati");
   const base = sbProfile || {};
   const [f, setF] = useState(() => {
     const o = {};
@@ -21017,6 +21029,16 @@ function App() {
   const [showLogin, setShowLogin] = useState(false);
   const [showSell, setShowSell] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
+  // Link dalla mail dei conteggi: ?consegna=<id> apre «Aste a cui partecipo»
+  const [schedaProfilo, setSchedaProfilo] = useState(null);
+  const consegnaDaLink = React.useRef(new URLSearchParams(window.location.search).get("consegna"));
+  React.useEffect(() => {
+    if (!consegnaDaLink.current) return;
+    if (!user) { setShowLogin(true); return; }
+    consegnaDaLink.current = null;
+    setSchedaProfilo("compro");
+    setShowProfile(true);
+  }, [user]);
 
   // Numeri della home: veri o niente. Mostrare cifre gonfiate a chi
   // deve versare una cauzione e una dichiarazione falsa, non vetrina.
@@ -21837,7 +21859,8 @@ function App() {
   }), showProfile && user && /*#__PURE__*/React.createElement(ProfileModal, {
     user: user,
     sbProfile: sbProfile,
-    onClose: () => setShowProfile(false),
+    schedaIniziale: schedaProfilo,
+    onClose: () => { setShowProfile(false); setSchedaProfilo(null); },
     onSaved: p => setSbProfile(p),
     onBecomeSeller: () => {
       setShowProfile(false);
